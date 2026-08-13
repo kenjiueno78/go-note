@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>碁ノート — かんたん棋譜記録</title>
+<style>
+  :root{
+    --bg:#223a4a;            /* 藍 indigo */
+    --bg-deep:#1a2e3a;
+    --panel:#2c4a5d;
+    --panel-hi:#365a70;
+    --wood:#e6c07d;          /* 榧（かや）色 */
+    --wood-edge:#caa15a;
+    --line:#4a3218;          /* 盤の罫線 */
+    --ink:#101418;           /* 黒石 */
+    --shell:#f6f1e6;         /* 白石（蛤） */
+    --shu:#d8452e;           /* 朱 accent */
+    --text:#eee7d7;
+    --text-dim:#a9bccb;
+    --stroke:rgba(0,0,0,.25);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:radial-gradient(120% 100% at 50% 0%, var(--bg) 0%, var(--bg-deep) 100%);
+    color:var(--text);
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","YuGothic","Noto Sans JP","Meiryo",sans-serif;
+    min-height:100vh;
+    display:flex;justify-content:center;
+    padding:14px 12px 28px;
+  }
+  .app{width:100%;max-width:520px;display:flex;flex-direction:column;gap:14px;}
+
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:0 2px;}
+  .brand{font-size:20px;font-weight:700;letter-spacing:.14em;}
+  .brand small{font-size:11px;font-weight:500;letter-spacing:.06em;color:var(--text-dim);margin-left:8px;letter-spacing:.02em;}
+  .turn{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--text-dim);white-space:nowrap;}
+  .turn .dot{width:16px;height:16px;border-radius:50%;box-shadow:0 1px 2px rgba(0,0,0,.4);}
+  .turn .dot.b{background:radial-gradient(circle at 34% 30%, #565656, #0a0a0a 70%);}
+  .turn .dot.w{background:radial-gradient(circle at 34% 30%, #ffffff, #d7cfbe 78%);}
+
+  .boardwrap{
+    position:relative;
+    background:linear-gradient(160deg,var(--wood) 0%, var(--wood-edge) 100%);
+    border-radius:8px;
+    padding:11px;
+    box-shadow:0 10px 26px rgba(0,0,0,.38), inset 0 0 0 1px rgba(255,255,255,.18);
+  }
+  svg{display:block;width:100%;height:auto;touch-action:manipulation;}
+
+  .banner{
+    position:absolute;left:11px;right:11px;bottom:11px;
+    background:rgba(26,46,58,.92);color:var(--text);
+    border-radius:6px;padding:9px 12px;font-size:13px;
+    display:none;align-items:center;justify-content:space-between;gap:10px;
+    box-shadow:0 4px 14px rgba(0,0,0,.3);
+  }
+  .banner.show{display:flex;}
+  .banner button{margin:0;padding:7px 12px;font-size:12px;}
+
+  .nav{display:flex;align-items:center;justify-content:center;gap:8px;}
+  .nav .count{min-width:96px;text-align:center;font-variant-numeric:tabular-nums;font-size:14px;color:var(--text-dim);}
+  .nav button{flex:0 0 auto;width:52px;height:44px;font-size:17px;}
+
+  .primary{display:flex;gap:10px;}
+  .primary button{flex:1;height:52px;font-size:16px;font-weight:600;}
+
+  button{
+    appearance:none;border:none;cursor:pointer;
+    background:var(--panel);color:var(--text);
+    border-radius:9px;padding:0 14px;
+    font-family:inherit;font-size:14px;
+    box-shadow:0 2px 0 rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.06);
+    transition:transform .05s ease, background .15s ease;
+  }
+  button:hover{background:var(--panel-hi);}
+  button:active{transform:translateY(1px);}
+  button:disabled{opacity:.38;cursor:default;box-shadow:none;}
+  button.accent{background:var(--shu);}
+  button.accent:hover{background:#e8523a;}
+
+  .row{display:flex;gap:10px;flex-wrap:wrap;}
+  .row button{flex:1;min-width:120px;height:46px;}
+
+  .meta{
+    background:var(--panel);border-radius:11px;padding:12px 13px;
+    display:flex;flex-direction:column;gap:11px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .field{display:flex;align-items:center;gap:10px;font-size:13px;}
+  .field label{width:66px;color:var(--text-dim);flex:0 0 auto;display:flex;align-items:center;gap:6px;}
+  .field .pill{width:13px;height:13px;border-radius:50%;flex:0 0 auto;}
+  .pill.b{background:radial-gradient(circle at 34% 30%, #565656, #0a0a0a 70%);}
+  .pill.w{background:radial-gradient(circle at 34% 30%, #fff, #d7cfbe 78%);}
+  input[type=text]{
+    flex:1;min-width:0;background:var(--bg-deep);border:1px solid rgba(255,255,255,.09);
+    color:var(--text);border-radius:7px;padding:9px 10px;font-family:inherit;font-size:14px;
+  }
+  input[type=text]:focus{outline:none;border-color:var(--shu);}
+
+  .sizes{display:flex;gap:8px;}
+  .sizes .seg{flex:1;display:flex;background:var(--bg-deep);border-radius:8px;padding:3px;gap:3px;}
+  .sizes .seg button{flex:1;height:38px;box-shadow:none;background:transparent;font-size:14px;color:var(--text-dim);border-radius:6px;padding:0;}
+  .sizes .seg button.on{background:var(--panel-hi);color:var(--text);font-weight:600;}
+
+  .toggle{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--text-dim);}
+  .toggle input{width:18px;height:18px;accent-color:var(--shu);}
+
+  .hint{font-size:11.5px;color:var(--text-dim);line-height:1.5;padding:0 2px;}
+
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:#fff;padding:11px 18px;border-radius:24px;font-size:13.5px;
+    opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;
+    box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:88vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  .sgfbox{display:none;flex-direction:column;gap:8px;}
+  .sgfbox.show{display:flex;}
+  .sgfbox textarea{
+    width:100%;height:120px;background:var(--bg-deep);color:var(--text);
+    border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:10px;
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;resize:vertical;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">碁ノート<small>棋譜をつける</small></div>
+    <div class="turn" id="turn"></div>
+  </header>
+
+  <div class="boardwrap">
+    <svg id="board" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="banner" id="banner">
+      <span>レビュー中です</span>
+      <button id="toLatest">最新手へ戻る</button>
+    </div>
+  </div>
+
+  <div class="primary">
+    <button id="undo">一手取り消す</button>
+    <button id="pass">パス</button>
+  </div>
+
+  <div class="nav">
+    <button id="first">⏮</button>
+    <button id="prev">◀</button>
+    <span class="count" id="count">0 / 0 手</span>
+    <button id="next">▶</button>
+    <button id="last">⏭</button>
+  </div>
+
+  <div class="meta">
+    <div class="field">
+      <label><span class="pill b"></span>黒</label>
+      <input type="text" id="pb" placeholder="例）むすこ" autocomplete="off">
+    </div>
+    <div class="field">
+      <label><span class="pill w"></span>白</label>
+      <input type="text" id="pw" placeholder="例）あいて" autocomplete="off">
+    </div>
+    <div class="sizes">
+      <div class="seg" id="sizeSeg">
+        <button data-n="9">9路</button>
+        <button data-n="13">13路</button>
+        <button data-n="19">19路</button>
+      </div>
+    </div>
+    <label class="toggle"><input type="checkbox" id="nums">石に手数を表示</label>
+  </div>
+
+  <div class="row">
+    <button class="accent" id="save">SGFを保存</button>
+    <button id="copy">SGFをコピー</button>
+    <button id="newgame">新規対局</button>
+  </div>
+
+  <div class="sgfbox" id="sgfbox">
+    <textarea id="sgftext" readonly></textarea>
+    <div class="hint">上のテキストを長押しして全選択→コピーしてください。</div>
+  </div>
+
+  <p class="hint">
+    交点をタップすると黒→白の順に自動で石が並びます。記録した対局は「SGFを保存」で書き出せます（web-katrain などのAI検討にそのまま読み込めます）。
+    ページを再読み込みすると記録は消えるので、終局後は必ず保存してください。
+  </p>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var N = 9;                 // 盤の路数
+  var moves = [];            // {c:1|2, x, y} または {c, pass:true}
+  var cursor = 0;            // 表示している手数（0..moves.length）
+  var showNums = false;
+
+  var EMPTY=0, BLACK=1, WHITE=2;
+
+  // ---- 盤ロジック ---------------------------------------------------------
+  function idx(x,y){ return y*N+x; }
+  function inb(x,y){ return x>=0 && x<N && y>=0 && y<N; }
+
+  function group(bd, x, y){
+    var color = bd[idx(x,y)];
+    var seen = {}, stones=[], libs={};
+    var stack=[[x,y]];
+    seen[idx(x,y)] = true;
+    while(stack.length){
+      var p = stack.pop(); var px=p[0], py=p[1];
+      stones.push([px,py]);
+      var nb=[[px+1,py],[px-1,py],[px,py+1],[px,py-1]];
+      for(var i=0;i<4;i++){
+        var nx=nb[i][0], ny=nb[i][1];
+        if(!inb(nx,ny)) continue;
+        var v = bd[idx(nx,ny)];
+        if(v===EMPTY){ libs[idx(nx,ny)] = true; }
+        else if(v===color && !seen[idx(nx,ny)]){ seen[idx(nx,ny)]=true; stack.push([nx,ny]); }
+      }
+    }
+    var libCount=0; for(var k in libs) libCount++;
+    return {stones:stones, liberties:libCount, libSet:libs};
+  }
+
+  // 着手を試す。成功なら {bd, captured, ko} を返し、違反なら {error:"..."} を返す
+  function tryPlace(bd, x, y, color, koPoint){
+    if(bd[idx(x,y)]!==EMPTY) return {error:"そこには石があります"};
+    if(koPoint && koPoint.x===x && koPoint.y===y) return {error:"コウ：すぐには取り返せません"};
+
+    var nbd = bd.slice();
+    nbd[idx(x,y)] = color;
+    var opp = color===BLACK ? WHITE : BLACK;
+
+    // 相手の死に石を取り上げる
+    var captured=0, capCoord=null;
+    var nb=[[x+1,y],[x-1,y],[x,y+1],[x,y-1]];
+    var checked={};
+    for(var i=0;i<4;i++){
+      var nx=nb[i][0], ny=nb[i][1];
+      if(!inb(nx,ny)) continue;
+      if(nbd[idx(nx,ny)]!==opp) continue;
+      if(checked[idx(nx,ny)]) continue;
+      var g = group(nbd, nx, ny);
+      for(var s=0;s<g.stones.length;s++) checked[idx(g.stones[s][0],g.stones[s][1])]=true;
+      if(g.liberties===0){
+        for(var s2=0;s2<g.stones.length;s2++){
+          nbd[idx(g.stones[s2][0],g.stones[s2][1])]=EMPTY;
+          captured++; capCoord={x:g.stones[s2][0], y:g.stones[s2][1]};
+        }
+      }
+    }
+
+    // 自殺手のチェック
+    var self = group(nbd, x, y);
+    if(self.liberties===0) return {error:"そこには打てません（自殺手）"};
+
+    // コウ点の判定（単石を1つ取り、自分も単石で呼吸点1つ）
+    var ko=null;
+    if(captured===1 && self.stones.length===1 && self.liberties===1){
+      ko = capCoord;
+    }
+    return {bd:nbd, captured:captured, ko:ko};
+  }
+
+  // moves[0..count-1] を再生して盤面を作る
+  function replay(count){
+    var bd = new Array(N*N).fill(EMPTY);
+    var ko=null, last=null, nums=new Array(N*N).fill(0);
+    for(var i=0;i<count;i++){
+      var m=moves[i];
+      if(m.pass){ ko=null; last=null; continue; }
+      var r = tryPlace(bd, m.x, m.y, m.c, ko);
+      if(r.error){ continue; } // 記録済みの手は妥当な前提
+      bd = r.bd; ko = r.ko; last={x:m.x, y:m.y, c:m.c};
+      // 手数の更新（取られた石は0へ）
+      for(var j=0;j<bd.length;j++){ if(bd[j]===EMPTY) nums[j]=0; }
+      nums[idx(m.x,m.y)] = i+1;
+    }
+    return {bd:bd, ko:ko, last:last, nums:nums};
+  }
+
+  function nextColor(){ // 次に打つ色（cursor が最新のとき有効）
+    return (moves.length % 2 === 0) ? BLACK : WHITE;
+  }
+
+  // ---- 描画 ---------------------------------------------------------------
+  var hoshi = {
+    9:  [[2,2],[6,2],[2,6],[6,6],[4,4]],
+    13: [[3,3],[9,3],[3,9],[9,9],[6,6]],
+    19: [[3,3],[9,3],[15,3],[3,9],[9,9],[15,9],[3,15],[9,15],[15,15]]
+  };
+
+  var svg = document.getElementById('board');
+  var VB = 100;
+  function draw(){
+    var state = replay(cursor);
+    var bd = state.bd, last = state.last, nums = state.nums;
+
+    var pad = VB * (0.5/N + 0.03);       // 余白
+    var span = VB - pad*2;
+    var step = span/(N-1);
+    var r = step*0.46;
+    function px(i){ return pad + i*step; }
+
+    var s = '';
+    // 罫線
+    for(var i=0;i<N;i++){
+      s += '<line x1="'+px(0).toFixed(2)+'" y1="'+px(i).toFixed(2)+'" x2="'+px(N-1).toFixed(2)+'" y2="'+px(i).toFixed(2)+'" stroke="var(--line)" stroke-width="0.35"/>';
+      s += '<line x1="'+px(i).toFixed(2)+'" y1="'+px(0).toFixed(2)+'" x2="'+px(i).toFixed(2)+'" y2="'+px(N-1).toFixed(2)+'" stroke="var(--line)" stroke-width="0.35"/>';
+    }
+    // 星
+    var hs = hoshi[N]||[];
+    for(var h=0;h<hs.length;h++){
+      s += '<circle cx="'+px(hs[h][0]).toFixed(2)+'" cy="'+px(hs[h][1]).toFixed(2)+'" r="'+(step*0.09).toFixed(2)+'" fill="var(--line)"/>';
+    }
+    // 石
+    for(var y=0;y<N;y++) for(var x=0;x<N;x++){
+      var v = bd[idx(x,y)];
+      if(v===EMPTY) continue;
+      var cx=px(x), cy=px(y);
+      s += '<circle cx="'+cx.toFixed(2)+'" cy="'+cy.toFixed(2)+'" r="'+r.toFixed(2)+'" fill="'+(v===BLACK?'var(--ink)':'var(--shell)')+'" stroke="var(--stroke)" stroke-width="0.18"/>';
+      // ハイライト
+      s += '<circle cx="'+(cx-r*0.32).toFixed(2)+'" cy="'+(cy-r*0.32).toFixed(2)+'" r="'+(r*0.32).toFixed(2)+'" fill="'+(v===BLACK?'rgba(255,255,255,.22)':'rgba(255,255,255,.65)')+'"/>';
+      if(showNums && nums[idx(x,y)]>0){
+        s += '<text x="'+cx.toFixed(2)+'" y="'+(cy+step*0.17).toFixed(2)+'" text-anchor="middle" font-size="'+(step*0.42).toFixed(2)+'" fill="'+(v===BLACK?'#fff':'#111')+'" font-family="sans-serif">'+nums[idx(x,y)]+'</text>';
+      }
+    }
+    // 直前の手のマーカー（朱）
+    if(last && !showNums){
+      s += '<circle cx="'+px(last.x).toFixed(2)+'" cy="'+px(last.y).toFixed(2)+'" r="'+(r*0.42).toFixed(2)+'" fill="none" stroke="var(--shu)" stroke-width="0.5"/>';
+    }
+    svg.innerHTML = s;
+    updateUI(state);
+  }
+
+  function updateUI(state){
+    var atLatest = (cursor === moves.length);
+    document.getElementById('count').textContent = cursor + ' / ' + moves.length + ' 手';
+    document.getElementById('banner').classList.toggle('show', !atLatest);
+
+    var turnEl = document.getElementById('turn');
+    if(atLatest){
+      var nc = nextColor();
+      turnEl.innerHTML = '<span class="dot '+(nc===BLACK?'b':'w')+'"></span>次は '+(nc===BLACK?'黒':'白');
+    } else {
+      turnEl.innerHTML = '<span style="color:var(--shu)">■</span> レビュー中';
+    }
+    document.getElementById('first').disabled = cursor===0;
+    document.getElementById('prev').disabled  = cursor===0;
+    document.getElementById('next').disabled  = cursor===moves.length;
+    document.getElementById('last').disabled  = cursor===moves.length;
+    document.getElementById('undo').disabled  = moves.length===0;
+    document.getElementById('pass').disabled  = !atLatest;
+  }
+
+  // ---- 入力 ---------------------------------------------------------------
+  svg.addEventListener('click', function(e){
+    if(cursor !== moves.length){ toast('最新手に戻ると打てます'); return; }
+    var rect = svg.getBoundingClientRect();
+    var vx = (e.clientX - rect.left)/rect.width*VB;
+    var vy = (e.clientY - rect.top)/rect.height*VB;
+    var pad = VB * (0.5/N + 0.03);
+    var span = VB - pad*2, step = span/(N-1);
+    var fx = Math.round((vx-pad)/step);
+    var fy = Math.round((vy-pad)/step);
+    if(!inb(fx,fy)) return;
+    // タップ位置が交点から離れすぎていたら無視
+    if(Math.abs((vx-pad)/step - fx) > 0.5 || Math.abs((vy-pad)/step - fy) > 0.5) return;
+
+    var state = replay(cursor);
+    var color = nextColor();
+    var r = tryPlace(state.bd, fx, fy, color, state.ko);
+    if(r.error){ toast(r.error); return; }
+    moves.push({c:color, x:fx, y:fy});
+    cursor = moves.length;
+    draw();
+  });
+
+  document.getElementById('pass').addEventListener('click', function(){
+    if(cursor !== moves.length) return;
+    moves.push({c:nextColor(), pass:true});
+    cursor = moves.length;
+    draw();
+    toast('パスを記録しました');
+  });
+
+  document.getElementById('undo').addEventListener('click', function(){
+    if(moves.length===0) return;
+    moves.pop();
+    cursor = moves.length;
+    draw();
+  });
+
+  document.getElementById('first').onclick = function(){ cursor=0; draw(); };
+  document.getElementById('prev').onclick  = function(){ if(cursor>0){cursor--;draw();} };
+  document.getElementById('next').onclick  = function(){ if(cursor<moves.length){cursor++;draw();} };
+  document.getElementById('last').onclick  = function(){ cursor=moves.length; draw(); };
+  document.getElementById('toLatest').onclick = function(){ cursor=moves.length; draw(); };
+
+  document.getElementById('nums').addEventListener('change', function(e){
+    showNums = e.target.checked; draw();
+  });
+
+  // 盤サイズ
+  var seg = document.getElementById('sizeSeg');
+  function markSize(){
+    var bts = seg.querySelectorAll('button');
+    bts.forEach(function(b){ b.classList.toggle('on', +b.dataset.n===N); });
+  }
+  seg.addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    var n = +b.dataset.n;
+    if(n===N) return;
+    if(moves.length>0 && !confirm('盤のサイズを変えると、記録中の対局はリセットされます。よろしいですか？')) return;
+    N=n; moves=[]; cursor=0; markSize(); draw();
+  });
+
+  document.getElementById('newgame').addEventListener('click', function(){
+    if(moves.length>0 && !confirm('新しい対局を始めます。記録中の手は消えます。よろしいですか？')) return;
+    moves=[]; cursor=0; draw();
+  });
+
+  // ---- SGF ----------------------------------------------------------------
+  function coord(x,y){ return String.fromCharCode(97+x)+String.fromCharCode(97+y); }
+  function todayStr(){
+    var d=new Date(), z=function(n){return (n<10?'0':'')+n;};
+    return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate());
+  }
+  function esc(s){ return (s||'').replace(/([\]\\:])/g,'\\$1'); }
+  function buildSGF(){
+    var pb = esc(document.getElementById('pb').value) || '黒';
+    var pw = esc(document.getElementById('pw').value) || '白';
+    var s = '(;GM[1]FF[4]CA[UTF-8]AP[碁ノート]SZ['+N+']KM[6.5]';
+    s += 'DT['+todayStr()+']PB['+pb+']PW['+pw+']';
+    for(var i=0;i<moves.length;i++){
+      var m=moves[i];
+      var c = m.c===BLACK?'B':'W';
+      s += ';'+c+'['+(m.pass?'':coord(m.x,m.y))+']';
+    }
+    s += ')';
+    return s;
+  }
+  function filename(){
+    var pb=(document.getElementById('pb').value||'黒').trim();
+    var pw=(document.getElementById('pw').value||'白').trim();
+    return 'go_'+todayStr()+'_'+pb+'-'+pw+'.sgf';
+  }
+
+  document.getElementById('save').addEventListener('click', function(){
+    if(moves.length===0){ toast('まだ手がありません'); return; }
+    var sgf = buildSGF();
+    try{
+      var blob = new Blob([sgf], {type:'application/x-go-sgf'});
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href=url; a.download=filename();
+      document.body.appendChild(a); a.click();
+      setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 500);
+      toast('SGFを保存しました');
+    }catch(err){
+      // ダウンロードが使えない環境ではテキスト表示にフォールバック
+      showSGFBox(sgf);
+    }
+  });
+
+  document.getElementById('copy').addEventListener('click', function(){
+    if(moves.length===0){ toast('まだ手がありません'); return; }
+    var sgf = buildSGF();
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(sgf).then(
+        function(){ toast('SGFをコピーしました'); },
+        function(){ showSGFBox(sgf); }
+      );
+    } else {
+      showSGFBox(sgf);
+    }
+  });
+
+  function showSGFBox(sgf){
+    var box=document.getElementById('sgfbox');
+    document.getElementById('sgftext').value = sgf;
+    box.classList.add('show');
+    var ta=document.getElementById('sgftext'); ta.focus(); ta.select();
+  }
+
+  // ---- toast --------------------------------------------------------------
+  var toastTimer=null;
+  function toast(msg){
+    var t=document.getElementById('toast');
+    t.textContent=msg; t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(function(){ t.classList.remove('show'); }, 1700);
+  }
+
+  // ---- 起動 ---------------------------------------------------------------
+  markSize();
+  draw();
+})();
+</script>
+</body>
+</html>
